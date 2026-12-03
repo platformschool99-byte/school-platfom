@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Subscription - Billing</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #10b981;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); line-height: 1.6; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        
+        .billing-container {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            width: 100%;
+            max-width: 800px;
+            padding: 40px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        @media (max-width: 768px) {
+            .billing-container { grid-template-columns: 1fr; padding: 20px; }
+        }
+
+        .form-section h2 { font-size: 1.5rem; margin-bottom: 8px; }
+        .form-section p { color: var(--text-muted); margin-bottom: 24px; font-size: 0.9rem; }
+
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; }
+        .input-group input, .input-group select {
+            width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 1rem; transition: border-color 0.2s;
+        }
+        .input-group input:focus, .input-group select:focus { outline: none; border-color: var(--primary); }
+
+        .billing-toggle {
+            display: flex; background: var(--bg); border-radius: 8px; padding: 4px; margin-bottom: 24px;
+        }
+        .toggle-btn {
+            flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 6px;
+            font-weight: 600; font-size: 0.9rem; color: var(--text-muted); transition: all 0.2s;
+        }
+        .toggle-btn.active { background: var(--primary); color: white; }
+
+        .summary-section {
+            background: #f1f5f9; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; justify-content: center;
+        }
+        .summary-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; }
+        .summary-row.total {
+            border-top: 2px solid var(--border); padding-top: 16px; margin-top: 16px;
+            font-size: 1.2rem; font-weight: 800; color: var(--primary);
+        }
+
+        .checkout-btn {
+            width: 100%; padding: 14px; background: var(--primary); color: white; border: none;
+            border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 20px;
+            transition: background 0.2s;
+        }
+        .checkout-btn:hover { background: var(--primary-dark); }
+        .checkout-btn:disabled { background: var(--text-muted); cursor: not-allowed; }
+
+        .error-msg { color: #ef4444; font-size: 0.85rem; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="billing-container">
+        <!-- Left Side: Inputs -->
+        <div class="form-section">
+            <h2>Upgrade Your Plan</h2>
+            <p>Enter your school details below. We'll calculate your secure subscription fee.</p>
+
+            <div class="input-group">
+                <label for="student-count">Number of Students</label>
+                <input type="number" id="student-count" min="1" value="50" placeholder="e.g., 150">
+            </div>
+
+            <div class="input-group">
+                <label for="worker-count">Number of Staff/Workers</label>
+                <input type="number" id="worker-count" min="0" value="10" placeholder="e.g., 25">
+            </div>
+
+            <label style="font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; display: block;">Billing Cycle</label>
+            <div class="billing-toggle">
+                <div class="toggle-btn active" data-months="1" onclick="setBillingCycle(1, this)">Monthly</div>
+                <div class="toggle-btn" data-months="3" onclick="setBillingCycle(3, this)">Termly (3 Months)</div>
+            </div>
+
+            <p class="error-msg" id="error-message"></p>
+        </div>
+
+        <!-- Right Side: Summary -->
+        <div class="summary-section">
+            <div class="summary-title">Order Summary</div>
+            <div class="summary-row">
+                <span>Students:</span>
+                <span id="summary-students">50</span>
+            </div>
+            <div class="summary-row">
+                <span>Staff:</span>
+                <span id="summary-workers">10</span>
+            </div>
+            <div class="summary-row">
+                <span>Cycle:</span>
+                <span id="summary-cycle">Monthly</span>
+            </div>
+            <div class="summary-row total">
+                <span>Total Due:</span>
+                <span id="summary-total">Calculating...</span>
+            </div>
+
+            <button class="checkout-btn" id="checkout-btn" onclick="initiateCheckout()">Proceed to Secure Checkout</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        // Replace these with your actual Supabase keys
+        const SUPABASE_URL = 'YOUR_SUPABASE_URL'; 
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        
+        // We need the user's JWT token to call the Edge Function securely.
+        // For this test, we will prompt you to paste your token. In production, this comes from the login session.
+        let USER_JWT_TOKEN = prompt("Please paste your Supabase User JWT Token here to test:");
+
+        let selectedMonths = 1;
+
+        // --- UI LOGIC ---
+        function setBillingCycle(months, element) {
+            selectedMonths = months;
+            document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            document.getElementById('summary-cycle').innerText = months === 1 ? 'Monthly' : 'Termly (3 Months)';
+        }
+
+        // Update summary when inputs change
+        document.getElementById('student-count').addEventListener('input', (e) => {
+            document.getElementById('summary-students').innerText = e.target.value || 0;
+        });
+        document.getElementById('worker-count').addEventListener('input', (e) => {
+            document.getElementById('summary-workers').innerText = e.target.value || 0;
+        });
+
+        // --- CHECKOUT LOGIC ---
+        async function initiateCheckout() {
+            const btn = document.getElementById('checkout-btn');
+            const errorMsg = document.getElementById('error-message');
+            const students = document.getElementById('student-count').value;
+            const workers = document.getElementById('worker-count').value;
+
+            if (!USER_JWT_TOKEN) {
+                errorMsg.innerText = "Missing authentication token.";
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Processing...";
+            errorMsg.style.display = 'none';
+
+            try {
+                // Call our secure Edge Function
+                const response = await fetch(`${SUPABASE_URL}/functions/v1/create-subscription-checkout`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${USER_JWT_TOKEN}`
+                    },
+                    body: JSON.stringify({
+                        student_count: parseInt(students),
+                        worker_count: parseInt(workers),
+                        billing_cycle: selectedMonths
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Failed to create checkout session");
+                }
+
+                // Show the calculated amount (The "Black Box" reveal)
+                document.getElementById('summary-total').innerText = data.amount_display;
+                btn.innerText = `Pay ${data.amount_display}`;
+
+                // Redirect to Paystack
+                window.location.href = data.authorization_url;
+
+            } catch (error) {
+                errorMsg.innerText = error.message;
+                errorMsg.style.display = 'block';
+                btn.disabled = false;
+                btn.innerText = "Proceed to Secure Checkout";
+            }
+        }
+    </script>
+</body>
+</html>

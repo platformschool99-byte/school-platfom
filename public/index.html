@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Parent Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Load Supabase JS directly from CDN for zero-build setup -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="container">
+        <h1>📚 School Portal</h1>
+        <p>Enter your phone number to receive a secure OTP.</p>
+        
+        <input type="tel" id="phone-input" placeholder="+233 24 123 4567">
+        <button id="btn-send-otp">Send OTP</button>
+
+        <div id="otp-section" class="hidden">
+            <input type="text" id="otp-input" placeholder="Enter 6-digit OTP" maxlength="6">
+            <button id="btn-verify-otp">Verify & Login</button>
+        </div>
+        <p id="login-error" class="error hidden"></p>
+    </div>
+
+    <!-- DASHBOARD SCREEN -->
+    <div id="dashboard-screen" class="container hidden">
+        <header>
+            <h1>Welcome, <span id="parent-name">Parent</span></h1>
+            <button id="btn-logout" class="btn-outline">Logout</button>
+        </header>
+
+        <div id="students-container">
+            <!-- Student data will be injected here by app.js -->
+            <p>Loading data...</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
