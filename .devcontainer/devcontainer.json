@@ -1,0 +1,18 @@
+{
+  "name": "SBA Platform",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/supabase/devcontainer-features/supabase-cli:1": {}
+  },
+  "postCreateCommand": "curl -fsSL https://deno.land/install.sh | sh && echo 'export DENO_INSTALL=\"/root/.deno\"' >> ~/.bashrc && echo 'export PATH=\"$DENO_INSTALL/bin:$PATH\"' >> ~/.bashrc",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "supabase.supabase",
+        "denoland.vscode-deno",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
