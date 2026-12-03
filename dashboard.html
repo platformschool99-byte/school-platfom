@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>School Dashboard</title>
+    <style>
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --sidebar: #1e293b; --text-light: #f8fafc; }
+        body { display: flex; height: 100vh; margin: 0; font-family: sans-serif; background: var(--bg); }
+        
+        /* Sidebar */
+        .sidebar { width: 250px; background: var(--sidebar); color: var(--text-light); padding: 20px; display: flex; flex-direction: column; }
+        .sidebar h2 { margin-bottom: 40px; color: white; }
+        .menu-item { padding: 15px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; text-decoration: none; color: #cbd5e1; display: block; }
+        .menu-item:hover, .menu-item.active { background: var(--primary); color: white; }
+        .logout { margin-top: auto; background: #ef4444; color: white; text-align: center; }
+
+        /* Main Content */
+        .main { flex: 1; padding: 40px; overflow-y: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .stat-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .stat-card h3 { color: #64748b; font-size: 0.9rem; margin-bottom: 10px; }
+        .stat-card .value { font-size: 1.8rem; font-weight: bold; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>🏫 SchoolOS</h2>
+        <a href="dashboard.html" class="menu-item active">📊 Overview</a>
+        <a href="#" class="menu-item">🎓 Students</a>
+        <a href="#" class="menu-item">👨‍🏫 Staff</a>
+        <a href="billing.html" class="menu-item">💳 Billing & Subscription</a>
+        <a href="#" class="menu-item">⚙️ Settings</a>
+        <a href="#" onclick="logout()" class="menu-item logout">Logout</a>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h1>Executive Overview</h1>
+            <span>Welcome, School Owner</span>
+        </div>
+
+        <div class="card-grid">
+            <div class="stat-card">
+                <h3>Total Students</h3>
+                <div class="value">150</div>
+            </div>
+            <div class="stat-card">
+                <h3>Active Staff</h3>
+                <div class="value">25</div>
+            </div>
+            <div class="stat-card">
+                <h3>Subscription Status</h3>
+                <div class="value" style="color: green;">Active</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simple check to ensure user is logged in
+        const token = localStorage.getItem('sb-access-token');
+        if (!token) {
+            window.location.href = 'index.html'; // Kick back to login if no token
+        }
+
+        function logout() {
+            localStorage.removeItem('sb-access-token');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>
