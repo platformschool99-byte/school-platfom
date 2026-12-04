@@ -67,95 +67,80 @@
         </div>
     </div>
 
-    <script>
+        <script>
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
-        const SUPABASE_ANON_KEY ='yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM';
+        const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY HERE
+
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
-
-        // Create client with the token already set in auth headers
-        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            global: {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }
-        });
 
         function doLogout() {
             localStorage.removeItem('token');
             window.location.href = 'index.html';
         }
 
-        // Decode JWT to get user email
-        function getUserFromToken(token) {
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                return { id: payload.sub, email: payload.email };
-            } catch (e) {
-                return null;
-            }
-        }
-
         async function loadDashboardData() {
             try {
-                const user = getUserFromToken(token);
+                // 1. Decode the token to get the User ID manually
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                const userId = payload.sub;
+                const userEmail = payload.email;
                 
-                if (user) {
-                    document.getElementById('welcome-text').innerText = `Welcome, ${user.email}`;
-                }
+                document.getElementById('welcome-text').innerText = `Welcome, ${userEmail}`;
 
-                if (!user?.id) {
-                    document.getElementById('stat-status').innerText = 'Not Authenticated';
+                // 2. Use raw fetch to query the guardians table
+                const guardianRes = await fetch(`${SUPABASE_URL}/rest/v1/guardians?select=school_id&auth_user_id=eq.${userId}`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const guardianData = await guardianRes.json();
+                
+                if (guardianData.message) {
+                    console.error('Supabase Error:', guardianData);
+                    document.getElementById('stat-status').innerText = 'API Error';
                     document.getElementById('stat-status').style.color = '#ef4444';
                     return;
                 }
 
-                // Get school ID using the token-authenticated client
-                const { data: guardian, error: guardError } = await sbClient
-                    .from('guardians')
-                    .select('school_id')
-                    .eq('auth_user_id', user.id)
-                    .single();
-                
-                if (guardError) {
-                    console.error('Guardian error:', guardError);
+                if (!guardianData || guardianData.length === 0) {
                     document.getElementById('stat-status').innerText = 'No School Linked';
                     document.getElementById('stat-status').style.color = '#ef4444';
                     return;
                 }
-                
-                if (guardian?.school_id) {
-                    const { data: sub, error: subError } = await sbClient
-                        .from('subscriptions')
-                        .select('*')
-                        .eq('school_id', guardian.school_id)
-                        .single();
-                    
-                    if (subError) {
-                        console.error('Subscription error:', subError);
-                        document.getElementById('stat-status').innerText = 'No Plan';
-                        document.getElementById('stat-status').style.color = '#f59e0b';
-                        return;
-                    }
-                    
-                    if (sub && sub.status === 'active') {
-                        const statusEl = document.getElementById('stat-status');
-                        statusEl.innerText = 'Active';
-                        statusEl.style.color = '#10b981';
 
-                        const expiry = new Date(sub.expires_at);
-                        const daysLeft = Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
-                        document.getElementById('stat-expiry').innerText = daysLeft > 0 ? `${daysLeft} days left` : 'Expired';
-                        
-                        document.getElementById('stat-students').innerText = sub.students_count || '--';
-                        document.getElementById('stat-staff').innerText = sub.workers_count || '--';
-                    } else {
-                        document.getElementById('stat-status').innerText = 'Inactive';
-                        document.getElementById('stat-status').style.color = '#ef4444';
-                        document.getElementById('stat-expiry').innerText = 'No active plan';
+                const schoolId = guardianData[0].school_id;
+
+                // 3. Fetch the subscription
+                const subRes = await fetch(`${SUPABASE_URL}/rest/v1/subscriptions?select=*&school_id=eq.${schoolId}`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${token}`
                     }
+                });
+                
+                const subData = await subRes.json();
+                const sub = subData[0];
+
+                if (sub && sub.status === 'active') {
+                    const statusEl = document.getElementById('stat-status');
+                    statusEl.innerText = 'Active';
+                    statusEl.style.color = '#10b981';
+
+                    const expiry = new Date(sub.expires_at);
+                    const daysLeft = Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
+                    document.getElementById('stat-expiry').innerText = daysLeft > 0 ? `${daysLeft} days left` : 'Expired';
+                    
+                    document.getElementById('stat-students').innerText = sub.students_count || '--';
+                    document.getElementById('stat-staff').innerText = sub.workers_count || '--';
+                } else {
+                    document.getElementById('stat-status').innerText = 'Inactive';
+                    document.getElementById('stat-status').style.color = '#ef4444';
+                    document.getElementById('stat-expiry').innerText = 'No active plan';
                 }
+
             } catch (err) {
                 console.error('Dashboard load error:', err);
                 document.getElementById('stat-status').innerText = 'Error';
@@ -165,5 +150,3 @@
 
         loadDashboardData();
     </script>
-</body>
-</html>
