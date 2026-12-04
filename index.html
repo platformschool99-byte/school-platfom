@@ -3,73 +3,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SchoolOS Login</title>
+    <title>School Portal - Login</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f3f4f6; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 300px; text-align: center; }
-        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-        button { width: 100%; padding: 10px; background: #4f46e5; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
-        button:disabled { background: #9ca3af; }
-        #msg { margin-top: 10px; font-size: 0.9rem; color: red; }
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --card: #ffffff; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; }
+        body { background: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        .card { background: var(--card); padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .logo-img { width: 64px; height: 64px; margin-bottom: 15px; object-fit: contain; }
+        .subtitle { color: var(--muted); margin-bottom: 30px; font-size: 0.9rem; }
+        .field { margin-bottom: 18px; text-align: left; }
+        .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+        .field input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; }
+        .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: #4338ca; }
+        .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+        .msg { font-size: 0.85rem; margin-top: 15px; padding: 10px; border-radius: 6px; display: none; }
+        .msg.err { color: #ef4444; background: #fef2f2; display: block; }
     </style>
 </head>
 <body>
+
     <div class="card">
-        <h2>🏫 SchoolOS</h2>
-        <input type="email" id="email" placeholder="Email">
-        <input type="password" id="password" placeholder="Password">
-        <button id="btn" onclick="doLogin()">Sign In</button>
-        <div id="msg"></div>
+        <img src="/favicon.png" alt="Logo" class="logo-img">
+        <h2 style="margin-bottom: 8px; color: var(--text);">Welcome Back</h2>
+        <p class="subtitle">Sign in to manage your school</p>
+
+        <div class="field">
+            <label>Email Address</label>
+            <input type="email" id="email" autocomplete="username">
+        </div>
+        <div class="field">
+            <label>Password</label>
+            <input type="password" id="password" autocomplete="current-password">
+        </div>
+
+        <button class="btn" id="loginBtn">Sign In</button>
+        <div class="msg err" id="msg"></div>
     </div>
 
     <script>
-        // 1. CONFIGURATION
-        // I have put your exact URL here. Do not change it.
-        const MY_SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
-        
-        // IMPORTANT: You MUST paste your real ANON KEY below between the quotes
-        const MY_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; 
+        const URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
+        const KEY = 'PASTE_YOUR_ANON_KEY_HERE'; // <--- PASTE YOUR KEY
+        const sb = window.supabase.createClient(URL, KEY);
+        const btn = document.getElementById('loginBtn');
+        const msg = document.getElementById('msg');
 
-        // 2. INITIALIZATION
-        const client = window.supabase.createClient(MY_SUPABASE_URL, MY_SUPABASE_KEY);
+        btn.addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            msg.style.display = 'none';
 
-        // 3. LOGIN FUNCTION
-        async function doLogin() {
-            const email = document.getElementById('email').value;
-            const pass = document.getElementById('password').value;
-            const msg = document.getElementById('msg');
-            const btn = document.getElementById('btn');
+            if (!email || !password) {
+                msg.innerText = 'Please fill in both fields.';
+                msg.style.display = 'block';
+                return;
+            }
 
-            msg.innerText = 'Connecting...';
-            msg.style.color = 'blue';
             btn.disabled = true;
+            btn.innerText = 'Signing in...';
 
             try {
-                const { data, error } = await client.auth.signInWithPassword({
-                    email: email,
-                    password: pass
-                });
-
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
                 if (error) {
-                    msg.innerText = 'Error: ' + error.message;
-                    msg.style.color = 'red';
+                    msg.innerText = error.message;
+                    msg.style.display = 'block';
                     btn.disabled = false;
-                } else {
-                    msg.innerText = 'Success! Going to dashboard...';
-                    msg.style.color = 'green';
-                    // Save token
+                    btn.innerText = 'Sign In';
+                } else if (data.session) {
                     localStorage.setItem('token', data.session.access_token);
-                    // Go to dashboard
                     window.location.href = 'dashboard.html';
                 }
             } catch (e) {
-                msg.innerText = 'Network Error. Check URL/Key.';
-                msg.style.color = 'red';
+                msg.innerText = 'Network error. Check connection.';
+                msg.style.display = 'block';
                 btn.disabled = false;
-                console.error(e);
+                btn.innerText = 'Sign In';
             }
-        }
+        });
     </script>
 </body>
 </html>
