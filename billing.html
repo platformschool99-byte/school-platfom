@@ -6,7 +6,6 @@
     <title>School Portal - Billing</title>
     <link rel="icon" type="image/png" href="/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- Add Paystack Inline JS -->
     <script src="https://js.paystack.co/v1/inline.js"></script>
     <style>
         :root { --primary: #4f46e5; --bg: #f3f4f6; --card: #ffffff; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
@@ -93,7 +92,7 @@
         // --- CONFIGURATION ---
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
         const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY
-        const PAYSTACK_PUBLIC_KEY = 'pk_test_8f60eec0978902b40c6fb6a1ca3a3d1e5a1323d3'; // <--- PASTE YOUR pk_test_... KEY
+        const PAYSTACK_PUBLIC_KEY = 'pk_test_8f60eec0978902b40c6fb6a1ca3a3d1e5a1323d3'; // <--- PASTE YOUR pk_test_ KEY
         
         const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         const token = localStorage.getItem('token');
@@ -139,7 +138,7 @@
             const fee = grandTotal * 0.007;
             const finalTotal = grandTotal + fee;
 
-            return { grandTotal, fee, finalTotal };
+            return { grandTotal, fee, finalTotal, students, workers };
         }
 
         function updateTotal() {
@@ -159,16 +158,11 @@
             errorEl.style.display = 'none';
 
             try {
-                // Get user email from Supabase
                 const { data: { user } } = await sbClient.auth.getUser();
                 const userEmail = user?.email || 'school@example.com';
-
-                const { finalTotal } = calculateFees();
-                
-                // Convert to pesewas (Paystack uses smallest currency unit)
+                const { finalTotal, students, workers } = calculateFees();
                 const amountInPesewas = Math.round(finalTotal * 100);
 
-                // Open Paystack Popup
                 const handler = PaystackPop.setup({
                     key: PAYSTACK_PUBLIC_KEY,
                     email: userEmail,
@@ -181,14 +175,43 @@
                             { display_name: "Platform Fee (0.7%)", variable_name: "platform_fee", value: calculateFees().fee.toFixed(2) }
                         ]
                     },
-                    callback: function(response) {
-                        // Payment was successful!
-                        alert('Payment successful! Reference: ' + response.reference);
-                        // Here you would normally call your Edge Function to verify and save the subscription
-                        window.location.href = 'dashboard.html';
+                    callback: async function(response) {
+                        // Payment succeeded on Paystack - now verify on our backend
+                        btn.innerText = "Verifying Payment...";
+                        
+                        try {
+                            const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-payment`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${token}`
+                                },
+                                body: JSON.stringify({
+                                    paystack_reference: response.reference,
+                                    amount: finalTotal,
+                                    billing_cycle: selectedMonths === 1 ? 'Monthly' : 'Termly',
+                                    students: students,
+                                    workers: workers
+                                })
+                            });
+
+                            const data = await res.json();
+                            
+                            if (data.success) {
+                                alert('✅ Payment successful! Your subscription is now active.\nReference: ' + response.reference);
+                                window.location.href = 'dashboard.html';
+                            } else {
+                                alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
+                                btn.disabled = false;
+                                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                            }
+                        } catch (err) {
+                            alert('Payment successful but could not save record. Reference: ' + response.reference);
+                            btn.disabled = false;
+                            btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                        }
                     },
                     onClose: function() {
-                        alert('Payment window closed.');
                         btn.disabled = false;
                         btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
                     }
