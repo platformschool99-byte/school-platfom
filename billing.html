@@ -89,23 +89,21 @@
     </div>
 
     <script>
-        // --- CONFIGURATION ---
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
-        const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY
-        const PAYSTACK_PUBLIC_KEY = 'pk_test_8f60eec0978902b40c6fb6a1ca3a3d1e5a1323d3'; // <--- PASTE YOUR pk_test_ KEY
-        
-        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM';
+        const PAYSTACK_PUBLIC_KEY = 'pk_live_14d6ad74d43677af0cb0933c092e3f024d48cf87';
+
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
 
-        let selectedMonths = 1; 
+        let selectedMonths = 1;
 
         function setCycle(months, el) {
             selectedMonths = months;
             document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
             el.classList.add('active');
             document.getElementById('sum-cycle').innerText = months === 1 ? 'Monthly' : 'Termly (3 Months)';
-            updateTotal(); 
+            updateTotal();
         }
 
         document.getElementById('student-tier').addEventListener('change', (e) => {
@@ -149,81 +147,100 @@
 
         updateTotal();
 
-        async function payNow() {
+        // Helper to decode JWT and get email
+        function getUserEmailFromToken(token) {
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                return payload.email || 'school@example.com';
+            } catch (e) {
+                return 'school@example.com';
+            }
+        }
+
+        async function verifyPaymentOnBackend(reference, amount, billingCycle, students, workers) {
+            const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-payment`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    paystack_reference: reference,
+                    amount: amount,
+                    billing_cycle: billingCycle,
+                    students: students,
+                    workers: workers
+                })
+            });
+            return await res.json();
+        }
+
+        function payNow() {
             const btn = document.getElementById('checkout-btn');
             const errorEl = document.getElementById('billing-error');
-            
+            const { finalTotal, students, workers } = calculateFees();
+            const userEmail = getUserEmailFromToken(token);
+            const amountInPesewas = Math.round(finalTotal * 100);
+            const billingCycle = selectedMonths === 1 ? 'Monthly' : 'Termly';
+
             btn.disabled = true;
             btn.innerText = "Initializing Payment...";
             errorEl.style.display = 'none';
 
             try {
-                const { data: { user } } = await sbClient.auth.getUser();
-                const userEmail = user?.email || 'school@example.com';
-                const { finalTotal, students, workers } = calculateFees();
-                const amountInPesewas = Math.round(finalTotal * 100);
-
                 const handler = PaystackPop.setup({
                     key: PAYSTACK_PUBLIC_KEY,
                     email: userEmail,
                     amount: amountInPesewas,
                     currency: 'GHS',
-                    ref: 'SCH_SUB_' + Math.floor((Math.random() * 1000000000) + 1), 
+                    ref: 'SCH_SUB_' + Math.floor((Math.random() * 1000000000) + 1),
                     metadata: {
                         custom_fields: [
-                            { display_name: "Billing Cycle", variable_name: "billing_cycle", value: selectedMonths === 1 ? 'Monthly' : 'Termly' },
+                            { display_name: "Billing Cycle", variable_name: "billing_cycle", value: billingCycle },
                             { display_name: "Platform Fee (0.7%)", variable_name: "platform_fee", value: calculateFees().fee.toFixed(2) }
                         ]
                     },
-                    callback: async function(response) {
-                        // Payment succeeded on Paystack - now verify on our backend
-                        btn.innerText = "Verifying Payment...";
-                        
-                        try {
-                            const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-payment`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${token}`
-                                },
-                                body: JSON.stringify({
-                                    paystack_reference: response.reference,
-                                    amount: finalTotal,
-                                    billing_cycle: selectedMonths === 1 ? 'Monthly' : 'Termly',
-                                    students: students,
-                                    workers: workers
-                                })
-                            });
-
-                            const data = await res.json();
-                            
-                            if (data.success) {
-                                alert('✅ Payment successful! Your subscription is now active.\nReference: ' + response.reference);
-                                window.location.href = 'dashboard.html';
-                            } else {
-                                alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
-                                btn.disabled = false;
-                                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
-                            }
-                        } catch (err) {
-                            alert('Payment successful but could not save record. Reference: ' + response.reference);
-                            btn.disabled = false;
-                            btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
-                        }
+                    callback: function(response) {
+                        // NON-async wrapper that calls async function
+                        handleSuccess(response);
                     },
                     onClose: function() {
                         btn.disabled = false;
                         btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
                     }
                 });
-                
-                handler.openIframe();
 
+                handler.openIframe();
             } catch (err) {
                 errorEl.innerText = err.message;
                 errorEl.style.display = 'block';
                 btn.disabled = false;
-                btn.innerText = `Pay GHS ${calculateFees().finalTotal.toFixed(2)}`;
+                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+            }
+        }
+
+        async function handleSuccess(response) {
+            const btn = document.getElementById('checkout-btn');
+            const { finalTotal, students, workers } = calculateFees();
+            const billingCycle = selectedMonths === 1 ? 'Monthly' : 'Termly';
+
+            btn.innerText = "Verifying Payment...";
+
+            try {
+                const data = await verifyPaymentOnBackend(response.reference, finalTotal, billingCycle, students, workers);
+
+                if (data.success) {
+                    alert('✅ Payment successful! Your subscription is now active.\nReference: ' + response.reference);
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
+                    btn.disabled = false;
+                    btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                }
+            } catch (err) {
+                alert('Payment successful but could not save record. Reference: ' + response.reference);
+                btn.disabled = false;
+                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
             }
         }
     </script>
