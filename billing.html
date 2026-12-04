@@ -220,9 +220,11 @@
         }
 
         async function handleSuccess(response) {
-            const btn = document.getElementById('checkout-btn');
-            const { finalTotal, students, workers } = calculateFees();
-            const billingCycle = selectedMonths === 1 ? 'Monthly' : 'Termly';
+        else {
+                alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
+                btn.disabled = false;
+                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+}
 
             btn.innerText = "Verifying Payment...";
 
