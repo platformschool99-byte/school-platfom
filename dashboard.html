@@ -3,34 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SchoolOS Dashboard</title>
+    <title>School Portal - Dashboard</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
     <style>
         :root { --primary: #4f46e5; --bg: #f3f4f6; --sidebar: #1e293b; --text-light: #f8fafc; --text: #111827; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
         body { display: flex; height: 100vh; background: var(--bg); color: var(--text); }
-        
-        /* Sidebar */
         .sidebar { width: 250px; background: var(--sidebar); color: var(--text-light); padding: 20px; display: flex; flex-direction: column; }
-        .sidebar h2 { margin-bottom: 40px; color: white; font-size: 1.5rem; }
-        .menu-item { padding: 15px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; text-decoration: none; color: #cbd5e1; display: block; transition: 0.2s; }
+        .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid #334155; }
+        .brand img { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; background: white; padding: 2px;}
+        .brand h2 { font-size: 1.1rem; font-weight: 600; margin: 0; }
+        .menu-item { padding: 12px 15px; margin-bottom: 8px; border-radius: 8px; cursor: pointer; text-decoration: none; color: #cbd5e1; display: block; transition: 0.2s; font-size: 0.95rem; }
         .menu-item:hover, .menu-item.active { background: var(--primary); color: white; }
         .logout { margin-top: auto; background: #ef4444; color: white; text-align: center; }
         .logout:hover { background: #dc2626; }
-
-        /* Main Content */
         .main { flex: 1; padding: 40px; overflow-y: auto; }
         .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-        .header h1 { font-size: 1.8rem; }
-        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
         .stat-card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 4px solid var(--primary); }
-        .stat-card h3 { color: #64748b; font-size: 0.9rem; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
-        .stat-card .value { font-size: 2rem; font-weight: bold; color: var(--text); }
+        .stat-card h3 { color: #64748b; font-size: 0.85rem; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-card .value { font-size: 1.8rem; font-weight: bold; color: var(--text); }
     </style>
 </head>
 <body>
 
     <div class="sidebar">
-        <h2>🏫 SchoolOS</h2>
+        <div class="brand">
+            <img src="/favicon.png" alt="Logo">
+            <h2>School Portal</h2>
+        </div>
         <a href="dashboard.html" class="menu-item active">📊 Overview</a>
         <a href="#" class="menu-item">🎓 Students</a>
         <a href="#" class="menu-item">👨‍🏫 Staff</a>
@@ -42,7 +43,7 @@
     <div class="main">
         <div class="header">
             <h1>Executive Overview</h1>
-            <span>Welcome, School Owner</span>
+            <span style="color: #64748b;">Welcome, School Owner</span>
         </div>
 
         <div class="card-grid">
@@ -56,7 +57,7 @@
             </div>
             <div class="stat-card">
                 <h3>Subscription Status</h3>
-                <div class="value" style="color: #10b981;">Active</div>
+                <div class="value" style="color: #10b981; font-size: 1.4rem;">Active</div>
             </div>
             <div class="stat-card">
                 <h3>Outstanding Fees</h3>
@@ -66,16 +67,8 @@
     </div>
 
     <script>
-        // 1. Check if user is logged in
-        // IMPORTANT: This must match the name used in index.html ('token')
         const token = localStorage.getItem('token');
-        
-        if (!token) {
-            // If no token, kick back to login immediately
-            window.location.href = 'index.html';
-        }
-
-        // 2. Logout function
+        if (!token) { window.location.href = 'index.html'; }
         function doLogout() {
             localStorage.removeItem('token');
             window.location.href = 'index.html';
