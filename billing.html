@@ -6,6 +6,8 @@
     <title>School Portal - Billing</title>
     <link rel="icon" type="image/png" href="/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Add Paystack Inline JS -->
+    <script src="https://js.paystack.co/v1/inline.js"></script>
     <style>
         :root { --primary: #4f46e5; --bg: #f3f4f6; --card: #ffffff; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
@@ -88,21 +90,25 @@
     </div>
 
     <script>
+        // --- CONFIGURATION ---
+        const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
+        const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY
+        const PAYSTACK_PUBLIC_KEY = 'pk_live_14d6ad74d43677af0cb0933c092e3f024d48cf87'; // <--- PASTE YOUR pk_test_... KEY
+        
+        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
 
-        let selectedMonths = 1; // Default to Monthly
+        let selectedMonths = 1; 
 
-        // Billing cycle toggle
         function setCycle(months, el) {
             selectedMonths = months;
             document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
             el.classList.add('active');
             document.getElementById('sum-cycle').innerText = months === 1 ? 'Monthly' : 'Termly (3 Months)';
-            updateTotal(); // Recalculate when cycle changes
+            updateTotal(); 
         }
 
-        // Update summary when inputs change
         document.getElementById('student-tier').addEventListener('change', (e) => {
             document.getElementById('sum-students').innerText = e.options[e.selectedIndex].text;
             updateTotal();
@@ -112,12 +118,10 @@
             updateTotal();
         });
 
-        // Calculate and display total
-        function updateTotal() {
+        function calculateFees() {
             const students = parseInt(document.getElementById('student-tier').value);
             const workers = parseInt(document.getElementById('worker-count').value) || 0;
 
-            // Student tier pricing
             let studentFee = 300;
             if (students > 100) studentFee = 350;
             if (students > 200) studentFee = 400;
@@ -130,65 +134,73 @@
             if (students > 900) studentFee = 750;
             if (students > 1000) studentFee = 800;
 
-            // Monthly calculation
             const monthlyTotal = 100 + studentFee + (workers * 40);
-            
-            // Multiply by billing cycle (1 for monthly, 3 for termly)
             const grandTotal = monthlyTotal * selectedMonths;
-
-            // Add 0.7% transaction fee (paid by customer)
             const fee = grandTotal * 0.007;
             const finalTotal = grandTotal + fee;
 
-            // Update display
+            return { grandTotal, fee, finalTotal };
+        }
+
+        function updateTotal() {
+            const { finalTotal } = calculateFees();
             document.getElementById('sum-total').innerText = `GHS ${finalTotal.toFixed(2)}`;
             document.getElementById('checkout-btn').innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
         }
 
-        // Initialize on page load
         updateTotal();
 
-        // Payment handler
         async function payNow() {
             const btn = document.getElementById('checkout-btn');
             const errorEl = document.getElementById('billing-error');
-            const students = parseInt(document.getElementById('student-tier').value);
-            const workers = parseInt(document.getElementById('worker-count').value) || 0;
-
+            
             btn.disabled = true;
-            btn.innerText = "Processing...";
+            btn.innerText = "Initializing Payment...";
             errorEl.style.display = 'none';
 
             try {
-                // Recalculate to ensure accuracy
-                let studentFee = 300;
-                if (students > 100) studentFee = 350;
-                if (students > 200) studentFee = 400;
-                if (students > 300) studentFee = 450;
-                if (students > 400) studentFee = 500;
-                if (students > 500) studentFee = 550;
-                if (students > 600) studentFee = 600;
-                if (students > 700) studentFee = 650;
-                if (students > 800) studentFee = 700;
-                if (students > 900) studentFee = 750;
-                if (students > 1000) studentFee = 800;
+                // Get user email from Supabase
+                const { data: { user } } = await sbClient.auth.getUser();
+                const userEmail = user?.email || 'school@example.com';
 
-                const monthlyTotal = 100 + studentFee + (workers * 40);
-                const grandTotal = monthlyTotal * selectedMonths;
-                const fee = grandTotal * 0.007;
-                const finalTotal = grandTotal + fee;
-
-                // For now, show confirmation (Paystack integration coming next)
-                alert(`Payment Details:\n\nBase Amount: GHS ${grandTotal.toFixed(2)}\n0.7% Fee: GHS ${fee.toFixed(2)}\nTotal: GHS ${finalTotal.toFixed(2)}\nBilling Cycle: ${selectedMonths === 1 ? 'Monthly' : 'Termly (3 Months)'}\n\nPaystack popup will open here.`);
+                const { finalTotal } = calculateFees();
                 
-                btn.disabled = false;
-                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                // Convert to pesewas (Paystack uses smallest currency unit)
+                const amountInPesewas = Math.round(finalTotal * 100);
+
+                // Open Paystack Popup
+                const handler = PaystackPop.setup({
+                    key: PAYSTACK_PUBLIC_KEY,
+                    email: userEmail,
+                    amount: amountInPesewas,
+                    currency: 'GHS',
+                    ref: 'SCH_SUB_' + Math.floor((Math.random() * 1000000000) + 1), 
+                    metadata: {
+                        custom_fields: [
+                            { display_name: "Billing Cycle", variable_name: "billing_cycle", value: selectedMonths === 1 ? 'Monthly' : 'Termly' },
+                            { display_name: "Platform Fee (0.7%)", variable_name: "platform_fee", value: calculateFees().fee.toFixed(2) }
+                        ]
+                    },
+                    callback: function(response) {
+                        // Payment was successful!
+                        alert('Payment successful! Reference: ' + response.reference);
+                        // Here you would normally call your Edge Function to verify and save the subscription
+                        window.location.href = 'dashboard.html';
+                    },
+                    onClose: function() {
+                        alert('Payment window closed.');
+                        btn.disabled = false;
+                        btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                    }
+                });
+                
+                handler.openIframe();
 
             } catch (err) {
                 errorEl.innerText = err.message;
                 errorEl.style.display = 'block';
                 btn.disabled = false;
-                btn.innerText = "Proceed to Secure Checkout";
+                btn.innerText = `Pay GHS ${calculateFees().finalTotal.toFixed(2)}`;
             }
         }
     </script>
