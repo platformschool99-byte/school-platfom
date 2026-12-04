@@ -67,13 +67,16 @@
         </div>
     </div>
 
-    <script>
+        <script>
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
         const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY
         const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         
+        // FIX: Check for the 'token' we saved during login
         const token = localStorage.getItem('token');
-        if (!token) { window.location.href = 'index.html'; }
+        if (!token) { 
+            window.location.href = 'index.html'; 
+        }
         
         function doLogout() {
             localStorage.removeItem('token');
@@ -82,16 +85,22 @@
 
         async function loadDashboardData() {
             try {
+                // We use the token to tell Supabase who we are
+                sbClient.auth.setSession({ access_token: token, refresh_token: token });
+                
                 const { data: { user } } = await sbClient.auth.getUser();
-                if (!user) { window.location.href = 'index.html'; return; }
-
-                document.getElementById('welcome-text').innerText = `Welcome, ${user.email}`;
+                
+                if (user) {
+                    document.getElementById('welcome-text').innerText = `Welcome, ${user.email}`;
+                } else {
+                    document.getElementById('welcome-text').innerText = `Welcome, School Owner`;
+                }
 
                 // Get school ID
                 const { data: guardian } = await sbClient
                     .from('guardians')
                     .select('school_id')
-                    .eq('auth_user_id', user.id)
+                    .eq('auth_user_id', user?.id)
                     .single();
                 
                 if (guardian?.school_id) {
@@ -109,7 +118,7 @@
 
                         const expiry = new Date(sub.expires_at);
                         const daysLeft = Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
-                        document.getElementById('stat-expiry').innerText = daysLeft > 0 ? `${daysLeft} days` : 'Expired';
+                        document.getElementById('stat-expiry').innerText = daysLeft > 0 ? `${daysLeft} days left` : 'Expired';
                         
                         if (sub.students_count) document.getElementById('stat-students').innerText = sub.students_count;
                         if (sub.workers_count) document.getElementById('stat-staff').innerText = sub.workers_count;
@@ -126,5 +135,3 @@
 
         loadDashboardData();
     </script>
-</body>
-</html>
