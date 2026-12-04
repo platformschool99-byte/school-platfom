@@ -22,13 +22,13 @@
         .field label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; }
         .field input, .field select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; }
         .toggle { display: flex; background: #f3f4f6; border-radius: 8px; padding: 4px; margin-bottom: 20px; }
-        .toggle-btn { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 6px; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
+        .toggle-btn { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 6px; font-weight: 600; font-size: 0.9rem; color: var(--muted); transition: 0.2s; }
         .toggle-btn.active { background: var(--primary); color: white; }
         .summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 30px; }
         .sum-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; color: var(--muted); }
         .sum-row span:last-child { color: var(--text); font-weight: 500; }
         .sum-total { border-top: 2px solid var(--border); padding-top: 15px; margin-top: 15px; font-size: 1.25rem; font-weight: 800; color: var(--primary); }
-        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 20px; }
+        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 20px; transition: 0.2s; }
         .btn:hover { background: #4338ca; }
         .btn:disabled { background: #9ca3af; cursor: not-allowed; }
         .error { color: #ef4444; font-size: 0.85rem; margin-top: 10px; display: none; background: #fef2f2; padding: 10px; border-radius: 6px; }
@@ -79,7 +79,7 @@
                     <div class="sum-row"><span>Student Tier:</span><span id="sum-students">5 - 100</span></div>
                     <div class="sum-row"><span>Staff Count:</span><span id="sum-workers">10</span></div>
                     <div class="sum-row"><span>Cycle:</span><span id="sum-cycle">Monthly</span></div>
-                    <div class="sum-row sum-total"><span>Total Due:</span><span id="sum-total">Calculating...</span></div>
+                    <div class="sum-row sum-total"><span>Total Due:</span><span id="sum-total">GHS 0.00</span></div>
                     <button class="btn" id="checkout-btn" onclick="payNow()">Proceed to Secure Checkout</button>
                     <a href="dashboard.html" class="back-link">&larr; Back to Dashboard</a>
                 </div>
@@ -91,36 +91,76 @@
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
 
-        const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co'; 
-        const SUPABASE_ANON_KEY = 'PASTE_YOUR_ANON_KEY_HERE'; // <--- PASTE YOUR KEY
-        let selectedMonths = 1;
+        let selectedMonths = 1; // Default to Monthly
 
+        // Billing cycle toggle
         function setCycle(months, el) {
             selectedMonths = months;
             document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
             el.classList.add('active');
             document.getElementById('sum-cycle').innerText = months === 1 ? 'Monthly' : 'Termly (3 Months)';
+            updateTotal(); // Recalculate when cycle changes
         }
 
+        // Update summary when inputs change
         document.getElementById('student-tier').addEventListener('change', (e) => {
             document.getElementById('sum-students').innerText = e.options[e.selectedIndex].text;
+            updateTotal();
         });
         document.getElementById('worker-count').addEventListener('input', (e) => {
             document.getElementById('sum-workers').innerText = e.target.value || 0;
+            updateTotal();
         });
 
+        // Calculate and display total
+        function updateTotal() {
+            const students = parseInt(document.getElementById('student-tier').value);
+            const workers = parseInt(document.getElementById('worker-count').value) || 0;
+
+            // Student tier pricing
+            let studentFee = 300;
+            if (students > 100) studentFee = 350;
+            if (students > 200) studentFee = 400;
+            if (students > 300) studentFee = 450;
+            if (students > 400) studentFee = 500;
+            if (students > 500) studentFee = 550;
+            if (students > 600) studentFee = 600;
+            if (students > 700) studentFee = 650;
+            if (students > 800) studentFee = 700;
+            if (students > 900) studentFee = 750;
+            if (students > 1000) studentFee = 800;
+
+            // Monthly calculation
+            const monthlyTotal = 100 + studentFee + (workers * 40);
+            
+            // Multiply by billing cycle (1 for monthly, 3 for termly)
+            const grandTotal = monthlyTotal * selectedMonths;
+
+            // Add 0.7% transaction fee (paid by customer)
+            const fee = grandTotal * 0.007;
+            const finalTotal = grandTotal + fee;
+
+            // Update display
+            document.getElementById('sum-total').innerText = `GHS ${finalTotal.toFixed(2)}`;
+            document.getElementById('checkout-btn').innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+        }
+
+        // Initialize on page load
+        updateTotal();
+
+        // Payment handler
         async function payNow() {
             const btn = document.getElementById('checkout-btn');
             const errorEl = document.getElementById('billing-error');
             const students = parseInt(document.getElementById('student-tier').value);
-            const workers = parseInt(document.getElementById('worker-count').value);
+            const workers = parseInt(document.getElementById('worker-count').value) || 0;
 
             btn.disabled = true;
             btn.innerText = "Processing...";
             errorEl.style.display = 'none';
 
             try {
-                // TEMPORARY FRONTEND CALCULATION (Until Edge Function is fully verified)
+                // Recalculate to ensure accuracy
                 let studentFee = 300;
                 if (students > 100) studentFee = 350;
                 if (students > 200) studentFee = 400;
@@ -135,16 +175,14 @@
 
                 const monthlyTotal = 100 + studentFee + (workers * 40);
                 const grandTotal = monthlyTotal * selectedMonths;
-
-                // Add 0.7% fee for the payer
                 const fee = grandTotal * 0.007;
                 const finalTotal = grandTotal + fee;
 
-                document.getElementById('sum-total').innerText = `GHS ${finalTotal.toFixed(2)}`;
-                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                // For now, show confirmation (Paystack integration coming next)
+                alert(`Payment Details:\n\nBase Amount: GHS ${grandTotal.toFixed(2)}\n0.7% Fee: GHS ${fee.toFixed(2)}\nTotal: GHS ${finalTotal.toFixed(2)}\nBilling Cycle: ${selectedMonths === 1 ? 'Monthly' : 'Termly (3 Months)'}\n\nPaystack popup will open here.`);
+                
                 btn.disabled = false;
-
-                alert(`Calculation Successful!\n\nBase: GHS ${grandTotal.toFixed(2)}\n0.7% Fee: GHS ${fee.toFixed(2)}\nTotal: GHS ${finalTotal.toFixed(2)}\n\nPaystack integration will open here next.`);
+                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
 
             } catch (err) {
                 errorEl.innerText = err.message;
