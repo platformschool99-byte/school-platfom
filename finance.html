@@ -47,7 +47,7 @@ th{background:#f8fafc;color:var(--muted);text-transform:uppercase;font-size:.75r
   <a href="#" onclick="doLogout()" class="menu-item logout">Logout</a>
 </div>
 <div class="main">
-  <div class="header"><h1>Finance & Accounting</h1><span style="color:var(--muted)" id="who">Term 1 · 2026/2027</span></div>
+  <div class="header"><h1>Finance & Accounting</h1><span style="color:var(--muted)">All Terms</span></div>
   <div id="locked" class="locked" style="display:none">🔒 You don't have permission to view Finance.</div>
   <div id="content">
     <div id="msgBox"></div>
@@ -81,7 +81,6 @@ th{background:#f8fafc;color:var(--muted);text-transform:uppercase;font-size:.75r
 <script>
 const URL='https://rkhjkiayhxusjrqqfnpp.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM';
-const TERM='Term 1', YEAR='2026/2027';
 const token=localStorage.getItem('token');
 if(!token){location.href='index.html';}
 const H={apikey:ANON,'Authorization':'Bearer '+token,'Content-Type':'application/json'};
@@ -103,7 +102,7 @@ async function init(){
 }
 
 async function loadKpis(){
-  const bills=await get(`/rest/v1/student_bills?select=grand_total,status&term=eq.${TERM}&academic_year=eq.${YEAR}`);
+  const bills=await get(`/rest/v1/student_bills?select=grand_total,status`);
   const pays=await get(`/rest/v1/fee_payments?select=amount_paid,student_bill_id`);
   const billIds=bills.map(b=>b.id);
   const termPayments=pays.filter(p=>billIds.includes(p.student_bill_id));
@@ -116,7 +115,7 @@ async function loadKpis(){
 
 async function loadTable(){
   const [bills,students,pays]=await Promise.all([
-    get(`/rest/v1/student_bills?select=*&term=eq.${TERM}&academic_year=eq.${YEAR}`),
+    get(`/rest/v1/student_bills?select=*`),
     get(`/rest/v1/students?select=id,first_name,last_name,current_class_level`),
     get(`/rest/v1/fee_payments?select=student_bill_id,amount_paid`)
   ]);
@@ -139,7 +138,7 @@ async function loadFeeTypes(){
 }
 
 async function loadBillOptions(){
-  const bills=await get(`/rest/v1/student_bills?select=id,bill_number,grand_total,status&term=eq.${TERM}`);
+  const bills=await get(`/rest/v1/student_bills?select=id,bill_number,grand_total,status`);
   document.getElementById('rpBill').innerHTML=bills.map(b=>`<option value="${b.id}">${b.bill_number} (${money(b.grand_total)})</option>`).join('');
 }
 
@@ -148,7 +147,7 @@ async function saveFeeStructure(){
   const classLevel=document.getElementById('fsClass').value.trim();
   const amount=Number(document.getElementById('fsAmt').value);
   if(!classLevel||!amount){showMsg('Please fill all fields','error');return;}
-  await post(`/rest/v1/fee_structures`,{school_id:sc,fee_type_id:document.getElementById('fsType').value,class_level:classLevel,amount:amount,term:TERM,academic_year:YEAR});
+  await post(`/rest/v1/fee_structures`,{school_id:sc,fee_type_id:document.getElementById('fsType').value,class_level:classLevel,amount:amount,term:'Term 1',academic_year:'2026/2027'});
   showMsg('Fee structure saved!','success');
   togglePanel('fs');
   document.getElementById('fsClass').value='';
@@ -161,21 +160,21 @@ async function generateBills(){
   const sc=(await get(`/rest/v1/schools?select=id`))[0]?.id;
   const [students,fs]=await Promise.all([
     get(`/rest/v1/students?select=id,current_class_level,first_name,last_name`),
-    get(`/rest/v1/fee_structures?select=class_level,amount&term=eq.${TERM}&academic_year=eq.${YEAR}`)
+    get(`/rest/v1/fee_structures?select=class_level,amount`)
   ]);
   
   if(!students.length){showMsg('No students found in database','error');return;}
-  if(!fs.length){showMsg('No fee structures found for '+TERM+' '+YEAR+'. Add fee structures first.','error');return;}
+  if(!fs.length){showMsg('No fee structures found. Add fee structures first.','error');return;}
   
   const byClass={};
   fs.forEach(f=>{
-    const cls=f.class_level.toLowerCase();
+    const cls=f.class_level.toLowerCase().trim();
     byClass[cls]=(byClass[cls]||0)+Number(f.amount);
   });
   
   const newBills=[];
   students.forEach(s=>{
-    const cls=s.current_class_level.toLowerCase();
+    const cls=s.current_class_level.toLowerCase().trim();
     if(byClass[cls]){
       const t=byClass[cls];
       const pf=Math.round(t*0.7)/100;
@@ -186,15 +185,15 @@ async function generateBills(){
         total_amount:t,
         platform_fee:pf,
         grand_total:t+pf,
-        term:TERM,
-        academic_year:YEAR,
+        term:'Term 1',
+        academic_year:'2026/2027',
         status:'pending'
       });
     }
   });
   
   if(!newBills.length){
-    showMsg('No matching fee structures found for student classes. Check class names match exactly (e.g. "Basic 1" not "basic 1")','error');
+    showMsg('No matching fee structures found for student classes. Check class names match exactly.','error');
     return;
   }
   
