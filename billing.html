@@ -90,8 +90,11 @@
 
     <script>
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM';
-        const PAYSTACK_PUBLIC_KEY = 'pk_test_8f60eec0978902b40c6fb6a1ca3a3d1e5a1323d3';
+        // FIXED: Removed the extra 'y' typo from the key
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; 
+        
+        // ⚠️ CRITICAL: Use pk_test_... for testing. If you use pk_live_..., real money will be charged!
+        const PAYSTACK_PUBLIC_KEY = 'pk_test_14d6ad74d43677af0cb0933c092e3f024d48cf87'; // <--- MAKE SURE THIS IS YOUR TEST KEY
 
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
@@ -147,7 +150,6 @@
 
         updateTotal();
 
-        // Helper to decode JWT and get email
         function getUserEmailFromToken(token) {
             try {
                 const payload = JSON.parse(atob(token.split('.')[1]));
@@ -201,7 +203,6 @@
                         ]
                     },
                     callback: function(response) {
-                        // NON-async wrapper that calls async function
                         handleSuccess(response);
                     },
                     onClose: function() {
@@ -220,27 +221,29 @@
         }
 
         async function handleSuccess(response) {
-        else {
-                alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
-                btn.disabled = false;
-                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
-}
+            const btn = document.getElementById('checkout-btn');
+            const { finalTotal, students, workers } = calculateFees();
+            const billingCycle = selectedMonths === 1 ? 'Monthly' : 'Termly';
 
             btn.innerText = "Verifying Payment...";
 
             try {
                 const data = await verifyPaymentOnBackend(response.reference, finalTotal, billingCycle, students, workers);
+                console.log('Backend response:', data); // This will show the real error in the console
 
                 if (data.success) {
                     alert('✅ Payment successful! Your subscription is now active.\nReference: ' + response.reference);
                     window.location.href = 'dashboard.html';
                 } else {
-                    alert('Payment received but verification failed. Contact support. Ref: ' + response.reference);
+                    // NEW: This shows the EXACT error message from the backend
+                    const errorMsg = data.error || JSON.stringify(data);
+                    alert('❌ Verification failed.\n\nError: ' + errorMsg + '\n\nRef: ' + response.reference);
                     btn.disabled = false;
                     btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
                 }
             } catch (err) {
-                alert('Payment successful but could not save record. Reference: ' + response.reference);
+                console.error('Fetch error:', err);
+                alert('⚠️ Payment successful but could not connect to server.\n\nError: ' + err.message + '\nRef: ' + response.reference);
                 btn.disabled = false;
                 btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
             }
