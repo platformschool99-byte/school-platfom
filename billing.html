@@ -3,53 +3,51 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SchoolOS - Billing & Subscription</title>
+    <title>School Portal - Billing</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        :root { --primary: #4f46e5; --primary-hover: #4338ca; --bg: #f3f4f6; --card-bg: #ffffff; --text: #111827; --text-muted: #6b7280; --border: #e5e7eb; }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; }
-        body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --card: #ffffff; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
         .container { width: 100%; max-width: 900px; }
-        .card { background: var(--card-bg); border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 40px; margin-bottom: 20px; }
-        .billing-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; }
-        @media (max-width: 768px) { .billing-grid { grid-template-columns: 1fr; } }
-
-        h2 { font-size: 1.5rem; margin-bottom: 8px; font-weight: 700; }
-        .subtitle { color: var(--text-muted); margin-bottom: 30px; font-size: 0.95rem; }
-        .input-group { margin-bottom: 24px; }
-        .input-group label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; }
-        .input-group input, .input-group select { width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; background: #f9fafb; }
-        .input-group input:focus, .input-group select:focus { outline: none; border-color: var(--primary); background: #fff; }
-
-        .billing-toggle { display: flex; background: #f3f4f6; border-radius: 8px; padding: 4px; margin-bottom: 30px; }
-        .toggle-btn { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 6px; font-weight: 600; font-size: 0.9rem; color: var(--text-muted); transition: 0.2s; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header img { width: 50px; height: 50px; object-fit: contain; margin-bottom: 10px; }
+        .card { background: var(--card); border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); padding: 40px; }
+        .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        h2 { font-size: 1.4rem; margin-bottom: 8px; }
+        .subtitle { color: var(--muted); margin-bottom: 30px; font-size: 0.9rem; }
+        .field { margin-bottom: 20px; }
+        .field label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; }
+        .field input, .field select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; }
+        .toggle { display: flex; background: #f3f4f6; border-radius: 8px; padding: 4px; margin-bottom: 20px; }
+        .toggle-btn { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 6px; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
         .toggle-btn.active { background: var(--primary); color: white; }
-
-        .summary-section { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
-        .summary-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-        .summary-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; color: var(--text-muted); }
-        .summary-row span:last-child { color: var(--text); font-weight: 500; }
-        .summary-row.total { border-top: 2px solid var(--border); padding-top: 16px; margin-top: 16px; font-size: 1.25rem; font-weight: 800; color: var(--primary); }
-
-        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 20px; transition: 0.2s; }
-        .btn:hover { background: var(--primary-hover); }
+        .summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 30px; }
+        .sum-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; color: var(--muted); }
+        .sum-row span:last-child { color: var(--text); font-weight: 500; }
+        .sum-total { border-top: 2px solid var(--border); padding-top: 15px; margin-top: 15px; font-size: 1.25rem; font-weight: 800; color: var(--primary); }
+        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 20px; }
+        .btn:hover { background: #4338ca; }
         .btn:disabled { background: #9ca3af; cursor: not-allowed; }
-        .error-msg { color: #ef4444; font-size: 0.85rem; margin-top: 10px; display: none; background: #fef2f2; padding: 10px; border-radius: 6px; }
+        .error { color: #ef4444; font-size: 0.85rem; margin-top: 10px; display: none; background: #fef2f2; padding: 10px; border-radius: 6px; }
+        .back-link { display: block; text-align: center; margin-top: 20px; color: var(--primary); text-decoration: none; font-size: 0.9rem; }
     </style>
 </head>
 <body>
 
     <div class="container">
+        <div class="header">
+            <img src="/favicon.png" alt="Logo">
+            <h2>Upgrade Your Plan</h2>
+        </div>
         <div class="card">
-            <div class="billing-grid">
-                <!-- Left: Inputs -->
+            <div class="grid">
                 <div>
-                    <h2>Upgrade Your Plan</h2>
                     <p class="subtitle">Select your school size. We'll calculate your secure fee.</p>
-
-                    <div class="input-group">
-                        <label for="student-tier">Number of Students</label>
+                    <div class="field">
+                        <label>Number of Students</label>
                         <select id="student-tier">
                             <option value="50">5 - 100 Students</option>
                             <option value="150">101 - 200 Students</option>
@@ -64,52 +62,39 @@
                             <option value="1050">1001+ Students</option>
                         </select>
                     </div>
-
-                    <div class="input-group">
-                        <label for="worker-count">Number of Staff/Workers</label>
+                    <div class="field">
+                        <label>Number of Staff/Workers</label>
                         <input type="number" id="worker-count" min="0" value="10">
                     </div>
-
                     <label style="font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; display: block;">Billing Cycle</label>
-                    <div class="billing-toggle">
+                    <div class="toggle">
                         <div class="toggle-btn active" data-months="1" onclick="setCycle(1, this)">Monthly</div>
                         <div class="toggle-btn" data-months="3" onclick="setCycle(3, this)">Termly (3 Months)</div>
                     </div>
-
-                    <p class="error-msg" id="billing-error"></p>
+                    <div class="error" id="billing-error"></div>
                 </div>
 
-                <!-- Right: Summary -->
-                <div class="summary-section">
-                    <div class="summary-title">Order Summary</div>
-                    <div class="summary-row"><span>Student Tier:</span><span id="sum-students">5 - 100</span></div>
-                    <div class="summary-row"><span>Staff Count:</span><span id="sum-workers">10</span></div>
-                    <div class="summary-row"><span>Cycle:</span><span id="sum-cycle">Monthly</span></div>
-                    <div class="summary-row total"><span>Total Due:</span><span id="sum-total">Calculating...</span></div>
-
+                <div class="summary">
+                    <h3 style="margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">Order Summary</h3>
+                    <div class="sum-row"><span>Student Tier:</span><span id="sum-students">5 - 100</span></div>
+                    <div class="sum-row"><span>Staff Count:</span><span id="sum-workers">10</span></div>
+                    <div class="sum-row"><span>Cycle:</span><span id="sum-cycle">Monthly</span></div>
+                    <div class="sum-row sum-total"><span>Total Due:</span><span id="sum-total">Calculating...</span></div>
                     <button class="btn" id="checkout-btn" onclick="payNow()">Proceed to Secure Checkout</button>
-                    <br><br>
-                    <a href="dashboard.html" style="text-align:center; display:block; color: var(--primary); text-decoration:none;">&larr; Back to Dashboard</a>
+                    <a href="dashboard.html" class="back-link">&larr; Back to Dashboard</a>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
-        // --- SECURITY CHECK ---
-        // This MUST match the name used in index.html ('token')
-        const userToken = localStorage.getItem('token');
-        if (!userToken) {
-            window.location.href = 'index.html'; // Kick out if not logged in
-        }
+        const token = localStorage.getItem('token');
+        if (!token) { window.location.href = 'index.html'; }
 
-        // --- CONFIGURATION ---
         const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co'; 
-        const SUPABASE_ANON_KEY = 'PASTE_YOUR_ANON_KEY_HERE'; // <--- PASTE YOUR KEY HERE
-        
+        const SUPABASE_ANON_KEY = 'PASTE_YOUR_ANON_KEY_HERE'; // <--- PASTE YOUR KEY
         let selectedMonths = 1;
 
-        // --- UI LOGIC ---
         function setCycle(months, el) {
             selectedMonths = months;
             document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
@@ -124,39 +109,42 @@
             document.getElementById('sum-workers').innerText = e.target.value || 0;
         });
 
-        // --- CHECKOUT LOGIC ---
         async function payNow() {
             const btn = document.getElementById('checkout-btn');
             const errorEl = document.getElementById('billing-error');
-            const students = document.getElementById('student-tier').value;
-            const workers = document.getElementById('worker-count').value;
+            const students = parseInt(document.getElementById('student-tier').value);
+            const workers = parseInt(document.getElementById('worker-count').value);
 
             btn.disabled = true;
             btn.innerText = "Processing...";
             errorEl.style.display = 'none';
 
             try {
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/create-subscription-checkout`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${userToken}` // Sends your ID card to the backend
-                    },
-                    body: JSON.stringify({
-                        student_count: parseInt(students),
-                        worker_count: parseInt(workers),
-                        billing_cycle: selectedMonths
-                    })
-                });
+                // TEMPORARY FRONTEND CALCULATION (Until Edge Function is fully verified)
+                let studentFee = 300;
+                if (students > 100) studentFee = 350;
+                if (students > 200) studentFee = 400;
+                if (students > 300) studentFee = 450;
+                if (students > 400) studentFee = 500;
+                if (students > 500) studentFee = 550;
+                if (students > 600) studentFee = 600;
+                if (students > 700) studentFee = 650;
+                if (students > 800) studentFee = 700;
+                if (students > 900) studentFee = 750;
+                if (students > 1000) studentFee = 800;
 
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || "Checkout failed");
+                const monthlyTotal = 100 + studentFee + (workers * 40);
+                const grandTotal = monthlyTotal * selectedMonths;
 
-                document.getElementById('sum-total').innerText = data.amount_display;
-                btn.innerText = `Pay ${data.amount_display}`;
-                
-                // Open Paystack
-                window.location.href = data.authorization_url;
+                // Add 0.7% fee for the payer
+                const fee = grandTotal * 0.007;
+                const finalTotal = grandTotal + fee;
+
+                document.getElementById('sum-total').innerText = `GHS ${finalTotal.toFixed(2)}`;
+                btn.innerText = `Pay GHS ${finalTotal.toFixed(2)}`;
+                btn.disabled = false;
+
+                alert(`Calculation Successful!\n\nBase: GHS ${grandTotal.toFixed(2)}\n0.7% Fee: GHS ${fee.toFixed(2)}\nTotal: GHS ${finalTotal.toFixed(2)}\n\nPaystack integration will open here next.`);
 
             } catch (err) {
                 errorEl.innerText = err.message;
