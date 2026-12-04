@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>School Portal - Dashboard</title>
     <link rel="icon" type="image/png" href="/favicon.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         :root { --primary: #4f46e5; --bg: #f3f4f6; --sidebar: #1e293b; --text-light: #f8fafc; --text: #111827; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
@@ -43,36 +44,87 @@
     <div class="main">
         <div class="header">
             <h1>Executive Overview</h1>
-            <span style="color: #64748b;">Welcome, School Owner</span>
+            <span style="color: #64748b;" id="welcome-text">Welcome, School Owner</span>
         </div>
 
         <div class="card-grid">
             <div class="stat-card">
                 <h3>Total Students</h3>
-                <div class="value">150</div>
+                <div class="value" id="stat-students">--</div>
             </div>
             <div class="stat-card">
                 <h3>Active Staff</h3>
-                <div class="value">25</div>
+                <div class="value" id="stat-staff">--</div>
             </div>
             <div class="stat-card">
                 <h3>Subscription Status</h3>
-                <div class="value" style="color: #10b981; font-size: 1.4rem;">Active</div>
+                <div class="value" id="stat-status" style="color: #f59e0b;">Loading...</div>
             </div>
             <div class="stat-card">
-                <h3>Outstanding Fees</h3>
-                <div class="value">GHS 4,500</div>
+                <h3>Subscription Expires</h3>
+                <div class="value" id="stat-expiry" style="font-size: 1.2rem;">--</div>
             </div>
         </div>
     </div>
 
     <script>
+        const SUPABASE_URL = 'https://rkhjkiayhxusjrqqfnpp.supabase.co';
+        const SUPABASE_ANON_KEY = 'yeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJraGpraWF5aHh1c2pycXFmbnBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NjM3MzEsImV4cCI6MjExMTUzOTczMX0.ScQmXmqq9zKpUgPIeDftXtqTvpcayHYp0XWAJoAi8bM'; // <--- PASTE YOUR KEY
+        const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
         const token = localStorage.getItem('token');
         if (!token) { window.location.href = 'index.html'; }
+        
         function doLogout() {
             localStorage.removeItem('token');
             window.location.href = 'index.html';
         }
+
+        async function loadDashboardData() {
+            try {
+                const { data: { user } } = await sbClient.auth.getUser();
+                if (!user) { window.location.href = 'index.html'; return; }
+
+                document.getElementById('welcome-text').innerText = `Welcome, ${user.email}`;
+
+                // Get school ID
+                const { data: guardian } = await sbClient
+                    .from('guardians')
+                    .select('school_id')
+                    .eq('auth_user_id', user.id)
+                    .single();
+                
+                if (guardian?.school_id) {
+                    // Get subscription
+                    const { data: sub } = await sbClient
+                        .from('subscriptions')
+                        .select('*')
+                        .eq('school_id', guardian.school_id)
+                        .single();
+                    
+                    if (sub && sub.status === 'active') {
+                        const statusEl = document.getElementById('stat-status');
+                        statusEl.innerText = 'Active';
+                        statusEl.style.color = '#10b981';
+
+                        const expiry = new Date(sub.expires_at);
+                        const daysLeft = Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
+                        document.getElementById('stat-expiry').innerText = daysLeft > 0 ? `${daysLeft} days` : 'Expired';
+                        
+                        if (sub.students_count) document.getElementById('stat-students').innerText = sub.students_count;
+                        if (sub.workers_count) document.getElementById('stat-staff').innerText = sub.workers_count;
+                    } else {
+                        document.getElementById('stat-status').innerText = 'Inactive';
+                        document.getElementById('stat-status').style.color = '#ef4444';
+                        document.getElementById('stat-expiry').innerText = 'No active plan';
+                    }
+                }
+            } catch (err) {
+                console.error('Dashboard load error:', err);
+            }
+        }
+
+        loadDashboardData();
     </script>
 </body>
 </html>
